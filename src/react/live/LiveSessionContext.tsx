@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { ServerMessage } from "../../shared/protocol";
 
 interface LiveSessionValue {
   // This tab's own display name. null until the server has sent its "welcome" message.
@@ -15,8 +16,10 @@ function getSocketUrl(): string {
   return protocol + "//" + window.location.host + "/ws";
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
+// Compile-time safety net: if a new ServerMessage type is added to the protocol but not handled
+// in the switch below, `message` is no longer of type `never` and this file stops compiling.
+function assertNever(message: never): void {
+  console.warn("[live] unhandled message", message);
 }
 
 // Owns this tab's one WebSocket connection. App mounts it above every view, so the connection
@@ -31,19 +34,33 @@ export function LiveSessionProvider({ children }: { children: ReactNode }) {
 
     socket.onmessage = (event) => {
       if (!isCurrent) return;
-      let message: unknown;
+      let parsed: unknown;
       try {
-        message = JSON.parse(String(event.data));
+        parsed = JSON.parse(String(event.data));
       } catch {
         console.warn("[live] ignored a message that is not JSON");
         return;
       }
-      if (typeof message !== "object" || message === null) return;
-      const { type, name, names } = message as Record<string, unknown>;
-      if (type === "welcome" && typeof name === "string") {
-        setMyName(name);
-      } else if (type === "presence-updated" && isStringArray(names)) {
-        setOnlineNames(names);
+      if (typeof parsed !== "object" || parsed === null || !("type" in parsed)) return;
+
+      // This cast is a promise to TypeScript, not a check: types exist only at compile time.
+      // It is acceptable here because the browser trusts its own server. The server must never
+      // do the same with messages from browsers (that is Demo 9).
+      const message = parsed as ServerMessage;
+
+      switch (message.type) {
+        case "welcome":
+          setMyName(message.name);
+          break;
+        case "presence-updated":
+          setOnlineNames(message.names);
+          break;
+        case "workspace-state":
+        case "bookmarks-updated":
+          // Demo 6 stores message.bookmarks here.
+          break;
+        default:
+          assertNever(message);
       }
     };
 

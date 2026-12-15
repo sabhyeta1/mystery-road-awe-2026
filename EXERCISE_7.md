@@ -126,7 +126,7 @@ The client would have to tell the server which item it has open, for example wit
 
 ### Required task
 
-- [ ] Define and share a small discriminated-union protocol covering the required messages:
+- [x] Define and share a small discriminated-union protocol covering the required messages:
 
 ```ts
 type ClientMessage =
@@ -140,12 +140,25 @@ type ServerMessage =
   | { type: "presence-updated"; names: string[] };
 ```
 
+I put both types in one file, `src/shared/protocol.ts`. The React client imports `ServerMessage` from it and handles messages in a `switch` on `message.type`, with an `assertNever` default so a forgotten case becomes a compile error. The server is plain JavaScript, so `server/websocket.js` starts with `// @ts-check` and uses a JSDoc `@typedef` that imports `ServerMessage` from the same file. Its `send()` function only accepts a `ServerMessage`. I added `server/websocket.js` to `tsconfig.json`, so `npm run typecheck` checks both sides. To test it, I renamed `names` to `onlineNames` in the protocol: TypeScript reported an error in the server and in the client until I undid it.
+
 ### Questions
 
-- [ ] Why is a `type` discriminator safer and clearer than one object with many optional properties?
-- [ ] How are the message types shared between the browser and Node server, and what problem does that prevent?
-- [ ] How would you add a message for a note update without changing the existing bookmark message shape?
-- [ ] Where should runtime validation be added?
+- [x] Why is a `type` discriminator safer and clearer than one object with many optional properties?
+
+With a union, the value of `type` tells TypeScript which other fields exist. Inside `case "welcome"` only `name` is available, and inside `case "presence-updated"` only `names`. A typo like `"welcom"` does not compile, and with `assertNever` a message type I forgot to handle is a compile error. With one object where everything is optional, any mix of fields compiles (even `{ type: "welcom", names: [] }`), every field has to be checked for `undefined`, and nothing tells me which fields belong to which message.
+
+- [x] How are the message types shared between the browser and Node server, and what problem does that prevent?
+
+Both sides use the same file, `src/shared/protocol.ts`. The browser imports the types normally. The server is JavaScript, so it uses `@ts-check` and a JSDoc import of the same types, and `tsconfig.json` includes the server file so `npm run typecheck` checks it. This prevents the two sides from drifting apart: if one side renames a field or invents a message the other does not know, the build fails instead of the app breaking at runtime. I tested it by renaming `names` in the protocol and got errors on both sides.
+
+- [x] How would you add a message for a note update without changing the existing bookmark message shape?
+
+I would only add new members to the unions, for example `{ type: "update-note"; evidenceId: string; text: string }` to `ClientMessage` and `{ type: "note-updated"; evidenceId: string; text: string }` to `ServerMessage`. The existing members stay exactly as they are. The `switch` with `assertNever` would then tell me every place that still needs a case for the new message.
+
+- [x] Where should runtime validation be added?
+
+On the server, at the boundary where raw data from a browser arrives, in the `message` handler of each socket. There the server parses the JSON, checks that it is an object, that `type` is one of the known types, that the other fields have the right types, and that the evidence id exists (Demo 9). TypeScript types disappear at runtime, so they cannot check data from the network. The client does a small check too, but the server must never trust what browsers send.
 
 ---
 

@@ -1,10 +1,16 @@
+// @ts-check
 // DEVELOPMENT-ONLY WebSocket server (Exercise 7).
 // It runs inside the same Node process and on the same port as the REST API (see index.js).
+// The "@ts-check" line above makes TypeScript check this plain JavaScript file too, using the
+// JSDoc comments below. That is how the server shares the message types with the browser.
 
 import { WebSocket, WebSocketServer } from "ws";
 
+/** @typedef {import("../src/shared/protocol").ServerMessage} ServerMessage */
+
 // The server owns the list of who is connected: one entry per open socket (one per browser tab).
-const clientNames = new Map(); // socket -> display name, e.g. "Investigator-42"
+/** @type {Map<WebSocket, string>} socket -> display name, e.g. "Investigator-42" */
+const clientNames = new Map();
 
 function makeUniqueName() {
   const takenNames = new Set(clientNames.values());
@@ -15,7 +21,11 @@ function makeUniqueName() {
   return name;
 }
 
-// Sends one message to one client. Only an OPEN socket may be written to.
+/**
+ * Sends one message to one client. Only an OPEN socket may be written to.
+ * @param {WebSocket} socket
+ * @param {ServerMessage} message
+ */
 function send(socket, message) {
   if (socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
@@ -30,6 +40,7 @@ function broadcastPresence() {
   }
 }
 
+/** @param {import("node:http").Server} httpServer */
 export function attachWebSocketServer(httpServer) {
   // path: "/ws" means only requests to ws://host:3001/ws are upgraded to WebSockets.
   const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
@@ -44,8 +55,8 @@ export function attachWebSocketServer(httpServer) {
     broadcastPresence();
 
     socket.on("message", (raw) => {
+      // Demo 6 turns this into real message handling.
       console.log("[ws] message from " + name + ": " + raw.toString());
-      send(socket, { type: "pong" });
     });
 
     socket.on("close", (code, reason) => {
