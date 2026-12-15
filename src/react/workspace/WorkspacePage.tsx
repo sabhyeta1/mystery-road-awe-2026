@@ -2,6 +2,7 @@ import { ViewSection } from "../components/ViewSection";
 import { BookmarkedEvidenceList } from "./BookmarkedEvidenceList";
 import { NotesList } from "./NotesList";
 import { HypothesisForm } from "./HypothesisForm";
+import { PresencePanel } from "./PresencePanel";
 import type { LoadState } from "../data/useCaseData";
 import type { EvidenceId } from "../../types/domain";
 
@@ -31,6 +32,7 @@ export function WorkspacePage({ loadState, notes }: WorkspacePageProps) {
 
   return (
     <ViewSection title="Investigator Workspace">
+      <PresencePanel />
       <div className="workspace-grid">
         <div className="workspace-col">
           <h3>Bookmarked Evidence</h3>

@@ -13,6 +13,7 @@ import { NotFoundPage } from "./shell/NotFoundPage";
 import { useDocumentTitle } from "./shell/useDocumentTitle";
 import { useCaseData } from "./data/useCaseData";
 import { BookmarksProvider } from "./state/BookmarksContext";
+import { LiveSessionProvider } from "./live/LiveSessionContext";
 import { useInvestigationState } from "./state/useInvestigationState";
 
 export function App() {
@@ -29,39 +30,41 @@ export function App() {
   } = useInvestigationState(rawLoadState);
 
   return (
-    <BookmarksProvider>
-      <AppHeader onReload={reload} appliedLoads={appliedLoads} />
-      <main className="app-main">
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<DashboardPage loadState={loadState} />} />
-          <Route
-            path="/evidence"
-            element={
-              <EvidencePage
-                loadState={loadState}
-                notes={notes}
-                onSaveNote={saveNote}
-                onChangeStatus={changeStatus}
-                onChangeRelevance={changeRelevance}
-              />
-            }
-          />
-          <Route path="/team" element={<TeamLayout />}>
-            <Route index element={<Navigate to="/team/people" replace />} />
-            <Route path="people" element={<PeopleTab loadState={loadState} />} />
-            <Route path="people/:personId" element={<PersonDetailTab loadState={loadState} />} />
-            <Route path="locations" element={<LocationsTab loadState={loadState} />} />
-          </Route>
-          <Route path="/timeline" element={<TimelinePage loadState={loadState} />} />
-          <Route
-            path="/workspace"
-            element={<WorkspacePage loadState={loadState} notes={notes} />}
-          />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </main>
-      <AppFooter />
-    </BookmarksProvider>
+    <LiveSessionProvider>
+      <BookmarksProvider>
+        <AppHeader onReload={reload} appliedLoads={appliedLoads} />
+        <main className="app-main">
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardPage loadState={loadState} />} />
+            <Route
+              path="/evidence"
+              element={
+                <EvidencePage
+                  loadState={loadState}
+                  notes={notes}
+                  onSaveNote={saveNote}
+                  onChangeStatus={changeStatus}
+                  onChangeRelevance={changeRelevance}
+                />
+              }
+            />
+            <Route path="/team" element={<TeamLayout />}>
+              <Route index element={<Navigate to="/team/people" replace />} />
+              <Route path="people" element={<PeopleTab loadState={loadState} />} />
+              <Route path="people/:personId" element={<PersonDetailTab loadState={loadState} />} />
+              <Route path="locations" element={<LocationsTab loadState={loadState} />} />
+            </Route>
+            <Route path="/timeline" element={<TimelinePage loadState={loadState} />} />
+            <Route
+              path="/workspace"
+              element={<WorkspacePage loadState={loadState} notes={notes} />}
+            />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </main>
+        <AppFooter />
+      </BookmarksProvider>
+    </LiveSessionProvider>
   );
 }

@@ -96,14 +96,29 @@ I look at the close event. A deliberate close, where both sides exchange close f
 
 ### Required task
 
-- [ ] Assign each connection a random display name, such as `Investigator-42`, and show the current name plus a list of connected names in the Workspace. Test with at least two browser tabs.
+- [x] Assign each connection a random display name, such as `Investigator-42`, and show the current name plus a list of connected names in the Workspace. Test with at least two browser tabs.
+
+When a socket connects, the server picks a random name such as `Investigator-42` (it checks that no connected socket already has it) and stores it in a `Map` from socket to name in `server/websocket.js`. It sends that socket a `welcome` message with its name, and then sends every connected socket a `presence-updated` message with the full list of names. When a socket closes, the server removes its entry and broadcasts the new list. On the client, a `LiveSessionProvider` (mounted in `App`) opens one connection per tab and keeps `myName` and `onlineNames` in state. The Workspace shows them in a `PresencePanel` ("You are Investigator-42" and the list, with "(you)" next to my own name).
+
+I tested with two tabs. The second tab showed both names, and the first tab updated without a reload. When I closed the second tab, the first tab went back to one name.
 
 ### Questions
 
-- [ ] Where does the authoritative list of connected users live?
-- [ ] What should happen to a user's presence entry when their connection closes?
-- [ ] How could a tab crash or a laptop lose power make presence temporarily inaccurate?
-- [ ] What extra information would be needed to show which evidence item someone is viewing?
+- [x] Where does the authoritative list of connected users live?
+
+On the server, in the `Map` of socket to name. The browsers only display what the latest `presence-updated` message says. A client cannot add or remove anyone from the list itself, so every tab sees the same list that the server holds.
+
+- [x] What should happen to a user's presence entry when their connection closes?
+
+The server's `close` handler for that socket deletes the entry from the map and broadcasts a new `presence-updated` to everyone who is still connected. Then every other tab removes that name from its list.
+
+- [x] How could a tab crash or a laptop lose power make presence temporarily inaccurate?
+
+In both cases no close frame is sent, so the server never gets a `close` event. From the server's point of view the connection is just silent, and it only notices when the operating system's TCP timeout gives up, which can take minutes. During that time the person stays in the list as a "ghost" entry. A heartbeat (the server pings every ~30 s and removes sockets that do not answer with a pong) fixes this, but even then presence can be wrong by up to one heartbeat interval.
+
+- [x] What extra information would be needed to show which evidence item someone is viewing?
+
+The client would have to tell the server which item it has open, for example with a new client message like `{ type: "viewing-evidence", evidenceId }`, sent when the open item in the Evidence view changes (and with no item when the person leaves it). The server would store more than a name per socket, for example `{ name, viewingEvidenceId }`, and `presence-updated` would carry those objects instead of just names so the UI can show the item next to each name. The server would also clear the item when the connection closes, and validate that the evidence id exists.
 
 ---
 
