@@ -6,6 +6,7 @@ import express from "express";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { attachWebSocketServer } from "./websocket.js";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 3001;
@@ -130,6 +131,9 @@ app.get("/dev/settings", (request, response) => {
   response.json(settings);
 });
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log("Dev API running at http://" + HOST + ":" + PORT);
 });
+
+// WebSockets share the same HTTP server (and port) as the REST API. They live at /ws.
+attachWebSocketServer(server);

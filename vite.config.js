@@ -8,6 +8,8 @@ export default defineConfig({
     // Development only: the dev server forwards /api/... to the local Node backend.
     proxy: {
       "/api": "http://127.0.0.1:3001",
+      // ws: true lets the dev server also forward WebSocket upgrade requests.
+      "/ws": { target: "ws://127.0.0.1:3001", ws: true },
     },
   },
   build: {

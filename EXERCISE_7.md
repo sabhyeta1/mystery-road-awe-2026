@@ -70,13 +70,25 @@ When only the server needs to push data and the client acts through normal POST 
 
 ### Required task
 
-- [ ] Add a minimal WebSocket server and client. The client connects, sends one message, receives one response, and displays a connection status. Log `open`, `message`, `close`, and `error` while testing.
+- [x] Add a minimal WebSocket server and client. The client connects, sends one message, receives one response, and displays a connection status. Log `open`, `message`, `close`, and `error` while testing.
+
+On the server I installed the `ws` package and created `server/websocket.js`. It creates a `WebSocketServer` on the same HTTP server and port as the REST API, at the path `/ws`, and logs `open`, `message`, `close` and `error` for every connection. For every message it answers with `{"type":"pong"}`. On the client I wrote a throwaway `WebSocketLab` component. It connects in a `useEffect` (with cleanup that closes the socket), sends `{"type":"ping"}` as soon as `onopen` fires, shows the answer, and shows the status `connecting`, `open`, `closed` or `failed`. In development, Vite forwards `/ws` to the Node server, so the browser only talks to its own origin.
+
+What I saw while testing: a normal run logged `open`, then `message` with the pong. Clicking "Close connection" logged `close` with code 1000 and `wasClean: true`. Stopping the server while the connection was open logged `close` with code 1006 and `wasClean: false`. Connecting while the server was stopped gave `error`, then `close` with 1006, and `open` never happened.
 
 ### Questions
 
-- [ ] Why does a WebSocket connection begin with an HTTP-based handshake?
-- [ ] What is the difference between an open connection, a closed connection, and a failed connection attempt in the browser?
-- [ ] How would you distinguish a deliberate client close from a network failure?
+- [x] Why does a WebSocket connection begin with an HTTP-based handshake?
+
+A WebSocket starts as an ordinary HTTP GET request with the headers `Upgrade: websocket` and `Connection: Upgrade`. The server answers `101 Switching Protocols`, and from then on the same TCP connection speaks the WebSocket protocol. Starting with HTTP means it uses the normal ports 80 and 443 and passes through proxies and firewalls that only understand HTTP. It also means the `Origin` header and cookies arrive with the request, so the server can accept or reject the client before upgrading. The `Sec-WebSocket-Accept` answer proves the server really understood the WebSocket handshake.
+
+- [x] What is the difference between an open connection, a closed connection, and a failed connection attempt in the browser?
+
+An open connection finished the handshake (readyState 1): `onopen` fired and both sides can send. A closed connection was open (or at least established) and then ended, so `onclose` fires. A failed attempt never became open, for example because the server was unreachable or refused the handshake. For it `onopen` never fires, and I get `onerror` followed by `onclose` with code 1006. In my lab I tell them apart with a `wasOpen` flag: `closed` if the connection had been open, `failed` if not.
+
+- [x] How would you distinguish a deliberate client close from a network failure?
+
+I look at the close event. A deliberate close, where both sides exchange close frames, gives `wasClean: true` and a normal code such as 1000. A network failure (Wi-Fi off, laptop asleep, server killed) gives code 1006 and `wasClean: false`, because no close frame arrived. On the client I can also remember that I called `close()` myself (a flag), so any other close is unexpected. A silent failure with no event at all can only be found with a heartbeat (ping and pong).
 
 ---
 
