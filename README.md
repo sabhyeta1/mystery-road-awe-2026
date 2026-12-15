@@ -78,6 +78,20 @@ directly in the browser on port 3001:
 
 The settings only live in the server's memory and reset when the server restarts.
 
+## Live workspace (Exercise 7)
+
+The same backend also hosts a WebSocket at `/ws` (the `ws` package, see `server/websocket.js`).
+Every open browser tab joins one shared Workspace session: the bookmarks and the list of connected
+investigators are shared live between tabs. The state lives **in server memory only**, so
+restarting `npm run server` resets the shared bookmarks.
+
+- The header shows `Live`, `Reconnecting…` or `Disconnected`. While the connection is down, the
+  bookmark stars are disabled. After the one automatic retry fails, the "Try again" button reconnects.
+- The message types shared by browser and server are in `src/shared/protocol.ts`.
+- The server validates every incoming message (`server/validateMessage.js`).
+- The data flow of one bookmark change is in `docs/live-bookmark-flow.md`.
+- To try it, open the app in two browser tabs and click a star in one of them.
+
 ## Features
 
 - **Dashboard** — case summary and key statistics calculated from the loaded case data.

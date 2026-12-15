@@ -491,6 +491,29 @@ a:focus-visible {
   color: #e0a30a;
 }
 
+.bookmark-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Live connection status (Exercise 7, Demo 8) */
+.connection-status {
+  font-weight: 600;
+}
+
+.connection-live .connection-dot {
+  color: #4cd68a;
+}
+
+.connection-connecting .connection-dot,
+.connection-reconnecting .connection-dot {
+  color: #f0b429;
+}
+
+.connection-disconnected .connection-dot {
+  color: #ff6b5b;
+}
+
 .warning-banner {
   background: #fbeae8;
   border: 1px solid #f0c4bd;

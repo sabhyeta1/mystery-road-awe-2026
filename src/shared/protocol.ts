@@ -14,4 +14,6 @@ export type ServerMessage =
   | { type: "welcome"; name: string }
   | { type: "workspace-state"; bookmarks: string[] }
   | { type: "bookmarks-updated"; bookmarks: string[] }
-  | { type: "presence-updated"; names: string[] };
+  | { type: "presence-updated"; names: string[] }
+  // Added in Demo 9: tells ONE client that its message was rejected, and why.
+  | { type: "error"; message: string };

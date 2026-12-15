@@ -1,4 +1,5 @@
 import { MainNav } from "./MainNav";
+import { ConnectionStatus } from "./ConnectionStatus";
 
 interface AppHeaderProps {
   onReload: () => void;
@@ -27,6 +28,9 @@ export function AppHeader({ onReload, appliedLoads }: AppHeaderProps) {
                 Reload data
               </button>{" "}
               {describeLoads(appliedLoads)}
+            </p>
+            <p className="subtitle">
+              Live workspace: <ConnectionStatus />
             </p>
           </div>
         </div>

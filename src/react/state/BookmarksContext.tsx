@@ -1,33 +1,29 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { EvidenceId } from "../../types/domain";
-import { loadBookmarkIds, saveBookmarkIds } from "./persistence";
+import { useLiveSession } from "../live/LiveSessionContext";
 
 interface BookmarksValue {
   bookmarkedIds: EvidenceId[];
   isBookmarked: (id: EvidenceId) => boolean;
   toggleBookmark: (id: EvidenceId) => void;
+  // false while there is no live connection to the server: bookmarks are read-only then.
+  canToggle: boolean;
 }
 
 const BookmarksContext = createContext<BookmarksValue | null>(null);
 
-// The single source of truth for bookmarks. It lives in this provider, which App mounts above
-// every view, so the Evidence cards, the Dashboard and the Workspace all read the same list.
+// Exercise 7: the bookmarks are no longer stored in this browser. The single source of truth is
+// the set held by the server. This provider owns NO bookmark state of its own: it derives
+// everything from the latest set the server sent, so every tab shows the same stars.
+// Clicking a star only sends a request. The star changes when the server's broadcast arrives.
 export function BookmarksProvider({ children }: { children: ReactNode }) {
-  const [bookmarkedIds, setBookmarkedIds] = useState<EvidenceId[]>(loadBookmarkIds);
-
-  function toggleBookmark(id: EvidenceId): void {
-    // Immutable update: build a NEW array, never push into or splice the current one.
-    const next = bookmarkedIds.includes(id)
-      ? bookmarkedIds.filter((existingId) => existingId !== id)
-      : [...bookmarkedIds, id];
-    setBookmarkedIds(next);
-    saveBookmarkIds(next);
-  }
+  const { sharedBookmarks, status, toggleBookmark } = useLiveSession();
 
   const value: BookmarksValue = {
-    bookmarkedIds,
-    isBookmarked: (id) => bookmarkedIds.includes(id),
+    bookmarkedIds: sharedBookmarks,
+    isBookmarked: (id) => sharedBookmarks.includes(id),
     toggleBookmark,
+    canToggle: status === "live",
   };
 
   return <BookmarksContext.Provider value={value}>{children}</BookmarksContext.Provider>;

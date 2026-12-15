@@ -9,7 +9,7 @@ interface EvidenceCardProps {
 }
 
 export function EvidenceCard({ evidence, onOpen }: EvidenceCardProps) {
-  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const { isBookmarked, toggleBookmark, canToggle } = useBookmarks();
   const bookmarked = isBookmarked(evidence.id);
 
   return (
@@ -30,6 +30,8 @@ export function EvidenceCard({ evidence, onOpen }: EvidenceCardProps) {
         className={bookmarked ? "bookmark-btn active" : "bookmark-btn"}
         aria-label={"Toggle bookmark for " + evidence.title}
         aria-pressed={bookmarked}
+        disabled={!canToggle}
+        title={canToggle ? undefined : "Bookmarks are read-only while the live connection is down"}
         onClick={(event) => {
           // The card itself is clickable, so stop this click from also opening the detail view.
           event.stopPropagation();

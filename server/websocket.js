@@ -2,67 +2,80 @@
 // DEVELOPMENT-ONLY WebSocket server (Exercise 7).
 // It runs inside the same Node process and on the same port as the REST API (see index.js).
 // The "@ts-check" line above makes TypeScript check this plain JavaScript file too, using the
-// JSDoc comments below. That is how the server shares the message types with the browser.
+// JSDoc comments. That is how the server shares the message types with the browser.
 
-import { WebSocket, WebSocketServer } from "ws";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
+import { parseClientMessage } from "./validateMessage.js";
+import { WorkspaceSession } from "./workspaceSession.js";
 
-/** @typedef {import("../src/shared/protocol").ServerMessage} ServerMessage */
+const EVIDENCE_FILE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "public",
+  "data",
+  "evidence.json",
+);
 
-// The server owns the list of who is connected: one entry per open socket (one per browser tab).
-/** @type {Map<WebSocket, string>} socket -> display name, e.g. "Investigator-42" */
-const clientNames = new Map();
+// No message of this app is anywhere near this big. Bigger frames are refused by the library.
+const MAX_MESSAGE_BYTES = 1024;
 
-function makeUniqueName() {
-  const takenNames = new Set(clientNames.values());
-  let name;
-  do {
-    name = "Investigator-" + (1 + Math.floor(Math.random() * 999));
-  } while (takenNames.has(name));
-  return name;
-}
-
-/**
- * Sends one message to one client. Only an OPEN socket may be written to.
- * @param {WebSocket} socket
- * @param {ServerMessage} message
- */
-function send(socket, message) {
-  if (socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(message));
-  }
-}
-
-// Tells every connected client who is online right now.
-function broadcastPresence() {
-  const names = [...clientNames.values()];
-  for (const socket of clientNames.keys()) {
-    send(socket, { type: "presence-updated", names });
+// The ids of all evidence items in the case data. Read once when the server starts.
+function loadEvidenceIds() {
+  try {
+    /** @type {{ id: string }[]} */
+    const evidence = JSON.parse(readFileSync(EVIDENCE_FILE, "utf-8"));
+    return new Set(evidence.map((item) => item.id));
+  } catch (error) {
+    console.error("[ws] could not read the evidence ids, every bookmark will be rejected", error);
+    return new Set();
   }
 }
 
 /** @param {import("node:http").Server} httpServer */
 export function attachWebSocketServer(httpServer) {
   // path: "/ws" means only requests to ws://host:3001/ws are upgraded to WebSockets.
-  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: "/ws",
+    maxPayload: MAX_MESSAGE_BYTES,
+  });
+
+  // The one and only shared Workspace session. Every connected tab belongs to it.
+  const session = new WorkspaceSession();
+  const evidenceIds = loadEvidenceIds();
 
   // "connection" fires once for every browser tab that completes the handshake.
   wss.on("connection", (socket) => {
-    const name = makeUniqueName();
-    clientNames.set(socket, name);
-    console.log("[ws] open: " + name + " (connected: " + clientNames.size + ")");
-
-    send(socket, { type: "welcome", name });
-    broadcastPresence();
+    const name = session.join(socket);
+    console.log("[ws] open: " + name + " (connected: " + session.size + ")");
 
     socket.on("message", (raw) => {
-      // Demo 6 turns this into real message handling.
-      console.log("[ws] message from " + name + ": " + raw.toString());
+      // Nothing from the network is trusted: validate first, act second.
+      const result = parseClientMessage(raw.toString(), evidenceIds);
+      if (!result.ok) {
+        console.warn("[ws] rejected a message from " + name + ": " + result.reason);
+        session.sendError(socket, result.reason);
+        return;
+      }
+
+      const message = result.message;
+      console.log("[ws] message from " + name + ": " + message.type);
+      switch (message.type) {
+        case "toggle-bookmark":
+          session.toggleBookmark(message.evidenceId);
+          break;
+        case "request-state":
+          session.sendState(socket);
+          break;
+      }
     });
 
     socket.on("close", (code, reason) => {
-      clientNames.delete(socket);
+      session.leave(socket);
       console.log("[ws] close: " + name + " code=" + code + " reason=" + reason.toString());
-      broadcastPresence();
     });
 
     socket.on("error", (error) => {

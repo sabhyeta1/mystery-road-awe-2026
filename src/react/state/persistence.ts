@@ -1,8 +1,4 @@
-import {
-  STORAGE_KEY_BOOKMARKS,
-  STORAGE_KEY_HYPOTHESIS,
-  STORAGE_KEY_NOTES,
-} from "../../state/store";
+import { STORAGE_KEY_HYPOTHESIS, STORAGE_KEY_NOTES } from "../../state/store";
 import type { EvidenceId, HypothesisDraft } from "../../types/domain";
 
 function readJson(key: string): unknown {
@@ -11,20 +7,6 @@ function readJson(key: string): unknown {
     return raw === null ? null : JSON.parse(raw);
   } catch {
     return null;
-  }
-}
-
-export function loadBookmarkIds(): EvidenceId[] {
-  const parsed = readJson(STORAGE_KEY_BOOKMARKS);
-  if (!Array.isArray(parsed)) return [];
-  return parsed.filter((item): item is string => typeof item === "string");
-}
-
-export function saveBookmarkIds(ids: EvidenceId[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(ids));
-  } catch (err) {
-    console.error("Could not save bookmarks", err);
   }
 }
 
